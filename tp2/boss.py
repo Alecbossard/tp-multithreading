@@ -32,10 +32,14 @@ class Boss(QueueClient):
         return results
 
 
-if __name__ == "__main__":
+def main(task_type=Task):
     boss = Boss()
-    tasks = [Task(identifier=i, size=300) for i in range(10)]
+    tasks = [task_type(identifier=i, size=300) for i in range(10)]
     results = boss.run(tasks)
     for result in results:
         print(f"Tâche {result.identifier} terminée en {result.time:.4f} s")
     print(f"{len(results)} résultats vérifiés.")
+
+
+if __name__ == "__main__":
+    main()

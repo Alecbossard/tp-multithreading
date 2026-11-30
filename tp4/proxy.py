@@ -1,24 +1,31 @@
-from queue import Empty, Queue
+from queue import Empty
 
-from flask import Flask, abort, jsonify, request
+from flask import Flask, Response, request
 
-app = Flask(__name__)
-queues = {"task_queue": Queue(), "result_queue": Queue()}
+from tp2.manager import QueueClient
+from tp3.task import Task
 
 
-@app.route("/<name>", methods=["GET", "POST"])
-def exchange(name):
-    if name not in queues:
-        abort(404)
-    queue = queues[name]
-    if request.method == "POST":
-        queue.put(request.get_json())
+def create_app(client):
+    app = Flask(__name__)
+    task_queue = client.get_task_queue()
+    result_queue = client.get_result_queue()
+
+    @app.get("/task_queue")
+    def get_task():
+        try:
+            task = task_queue.get_nowait()
+        except Empty:
+            return "", 204
+        return Response(task.to_json(), mimetype="application/json")
+
+    @app.post("/result_queue")
+    def put_result():
+        result_queue.put(Task.from_json(request.get_data(as_text=True)))
         return "", 204
-    try:
-        return jsonify(queue.get_nowait())
-    except Empty:
-        return jsonify(None)
+
+    return app
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=8000)
+    create_app(QueueClient()).run(host="127.0.0.1", port=8000)

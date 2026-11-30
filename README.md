@@ -52,32 +52,49 @@ uv run python -m unittest tp3.test_task_json
 
 Le test passe. La tâche reconstruite conserve l’identifiant, la taille, la matrice `A`, le vecteur `b`, la solution `x` et le temps de calcul.
 
-## TP4 — Proxy HTTP et clients C++
+## TP4 — Proxy HTTP et minion C++
 
-Le proxy Flask expose les deux files sur `127.0.0.1:8000`. Le boss C++ dépose les systèmes sur `/task_queue` et lit les solutions sur `/result_queue`. Le minion récupère les tâches, les résout avec Eigen et renvoie les solutions en JSON.
+Le boss Python envoie les tâches au manager du TP2. Le proxy Flask donne au minion C++ un accès HTTP aux deux files du manager sur `127.0.0.1:8000`. Le minion lit les tâches sur `/task_queue`, les résout avec Eigen et renvoie les résultats sur `/result_queue`. Le boss récupère les solutions du manager et vérifie `Ax = b`.
+
+La classe C++ `Task` peut créer un système à partir de sa taille ou le reconstruire à partir du JSON du TP3.
 
 ### Utilisation
 
-On installe Flask et on compile les clients avec CMake 3.24 ou plus, Ninja et une chaîne de compilation compatible C++17. CMake télécharge CPR, nlohmann/json et Eigen à la première configuration.
+On compile le minion avec CMake 3.24 ou plus, Ninja et une chaîne de compilation compatible C++17. CMake télécharge CPR, nlohmann/json et Eigen à la première configuration.
 
 ```bash
-python -m pip install flask
-cmake -S tp4 -B tp4/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build tp4/build
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
 
-On démarre les trois programmes dans des terminaux séparés.
+On démarre les quatre programmes dans des terminaux séparés.
 
-1. Proxy HTTP avec `python tp4/proxy.py`.
-2. Minion avec `./tp4/build/minion`.
-3. Boss avec `./tp4/build/boss`.
+1. Manager Python avec `uv run python -m tp2.manager`.
+2. Proxy HTTP avec `uv run --with flask python -m tp4.proxy`.
+3. Minion C++ avec `./build/low_level`.
+4. Boss Python avec `uv run python -m tp4.boss`.
 
-Sous Windows, on ajoute `.exe` aux noms des exécutables. On arrête le minion et le proxy avec `Ctrl+C` après la réception des résultats.
+Sous Windows, on lance `./build/low_level.exe`. Après la réception des résultats, on arrête le minion, le proxy et le manager avec `Ctrl+C`.
 
 ### Résultats
 
-Le GIF montre le démarrage du proxy, puis du minion et du boss. Le minion traite les quatre tâches et le boss affiche leur temps de calcul.
+Le boss valide les dix solutions calculées par le minion C++.
 
-![Exécution du TP4 dans trois terminaux avec le proxy Flask, le minion et le boss](tp4/resultat.gif)
+![Exécution du TP4 avec le manager Python, le proxy, le minion C++ et le boss Python](tp4/resultat.gif)
 
-On a aussi envoyé une tâche Python au minion C++ et vérifié avec NumPy que la solution renvoyée satisfait `Ax = b`.
+### Performances
+
+`./build/low_level --benchmark` compare la décomposition LU à pivot partiel (`partialPivLu`) et la décomposition QR de Householder (`householderQr`). Pour chaque taille, le programme utilise le même système et calcule le temps moyen de cinq résolutions par méthode. Le temps mesuré couvre uniquement le calcul (hors sérialisation JSON et HTTP).
+
+| Méthode | Taille 300 | Taille 1000 |
+| --- | --- | --- |
+| Eigen `partialPivLu` (1 thread) | 1.26 ms | 35.42 ms |
+| Eigen `householderQr` (1 thread) | 2.93 ms | 72.33 ms |
+| Eigen `partialPivLu` (`-fopenmp`) | 6.79 ms | 25.74 ms |
+| Eigen `householderQr` (`-fopenmp`) | 2.39 ms | 71.89 ms |
+| NumPy `np.linalg.solve` (`OPENBLAS_NUM_THREADS=1`) | 0.58 ms | 12.94 ms |
+| NumPy `np.linalg.solve` (OpenBLAS par défaut) | 14.81 ms | 28.98 ms |
+
+- **LU vs QR** : `partialPivLu()` est environ deux fois plus rapide que `householderQr()` pour les deux tailles ($\sim \frac{2}{3}n^3$ opérations contre $\sim \frac{4}{3}n^3$), tout en restant valide (`(A * x).isApprox(b, 1e-8)`) sur des matrices bien conditionnées.
+- **Multithreading** : pour `size = 300`, le surcoût de synchronisation des threads pénalise nettement Eigen avec OpenMP (6.79 ms contre 1.26 ms) et NumPy/OpenBLAS par défaut (14.81 ms contre 0.58 ms avec `OPENBLAS_NUM_THREADS=1`). À `size = 1000`, le parallélisme devient rentable pour `partialPivLu` (25.74 ms avec OpenMP contre 35.48 ms avec `OMP_NUM_THREADS=1`), alors que `householderQr` ne bénéficie pas d'OpenMP (~72 ms dans les deux cas).
+- **C++ vs Python** : sur la chaîne complète (`uv run python -m tp4.boss` avec `size = 300`), le calcul côté minion Eigen dure environ `0.0012 s` par tâche. NumPy en mono-thread (`OPENBLAS_NUM_THREADS=1`) reste plus rapide grâce aux noyaux BLAS/LAPACK vectorisés d'OpenBLAS.

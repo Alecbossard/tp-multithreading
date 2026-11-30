@@ -15,8 +15,5 @@ FetchContent_Declare(cpr URL https://github.com/libcpr/cpr/archive/refs/tags/1.1
 FetchContent_Declare(eigen URL https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz)
 FetchContent_MakeAvailable(json cpr eigen)
 
-add_executable(boss boss.cpp)
-target_link_libraries(boss PRIVATE cpr::cpr nlohmann_json::nlohmann_json)
-
-add_executable(minion minion.cpp)
-target_link_libraries(minion PRIVATE cpr::cpr nlohmann_json::nlohmann_json Eigen3::Eigen)
+add_executable(low_level low_level.cpp)
+target_link_libraries(low_level PRIVATE cpr::cpr nlohmann_json::nlohmann_json Eigen3::Eigen)
