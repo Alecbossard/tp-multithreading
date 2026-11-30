@@ -25,7 +25,9 @@ Les deux minions ont traité cinq tâches chacun. Le boss a validé les dix rés
 
 ## TP3 — JSON
 
-Le test vérifie que `Task.from_json(task.to_json()) == task`.
+`to_json()` convertit une `Task` en JSON et `from_json()` la reconstruit. Le test vérifie avec `__eq__` que les données sont conservées. Le proxy du TP4 utilise ce format pour échanger avec le minion C++.
+
+Pour lancer ce test, utiliser `uv run python -m unittest tp3.test_task_json`.
 
 ## TP4 — Minion C++
 
