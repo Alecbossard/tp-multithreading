@@ -1,7 +1,8 @@
 import numpy as np
 
-from manager import QueueClient
-from task import Task
+from tp1.task import Task
+
+from .manager import QueueClient
 
 
 class Boss(QueueClient):

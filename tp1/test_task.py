@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from task import Task
+from .task import Task
 
 
 class TestTask(unittest.TestCase):

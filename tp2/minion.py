@@ -1,4 +1,4 @@
-from manager import QueueClient
+from .manager import QueueClient
 
 
 class Minion(QueueClient):
