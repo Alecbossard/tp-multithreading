@@ -1,37 +1,40 @@
-from multiprocessing import Process
+import numpy as np
 
-from manager import QueueClient, QueueManager
-from minion import Minion
+from manager import QueueClient
 from task import Task
 
 
 class Boss(QueueClient):
-    def __init__(self, manager, minion_count=2):
-        super().__init__(manager)
-        self.minion = Minion(manager)
-        self.minion_count = minion_count
-
     def run(self, tasks):
-        tasks = list(tasks)
-        processes = [Process(target=self.minion.run) for _ in range(self.minion_count)]
-        for process in processes:
-            process.start()
+        self.tasks = list(tasks)
+        pending = {task.identifier: task for task in self.tasks}
+        if len(pending) != len(self.tasks):
+            raise ValueError("Les identifiants des tâches doivent être uniques.")
 
-        for task in tasks:
-            self.task_queue.put(task)
+        task_queue = self.get_task_queue()
+        result_queue = self.get_result_queue()
+        for task in self.tasks:
+            task_queue.put(task)
 
-        # Chaque minion reçoit un signal d'arrêt après les tâches.
-        for _ in processes:
-            self.task_queue.put(None)
-
-        results = [self.result_queue.get() for _ in tasks]
-        for process in processes:
-            process.join()
+        results = []
+        for _ in self.tasks:
+            result = result_queue.get()
+            task = pending.pop(result.identifier)
+            np.testing.assert_allclose(
+                task.a @ result.x,
+                task.b,
+                rtol=1e-7,
+                atol=1e-10,
+                err_msg=f"Résultat incorrect pour la tâche {result.identifier}",
+            )
+            results.append(result)
         return results
 
 
 if __name__ == "__main__":
-    boss = Boss(QueueManager())
-    tasks = [Task(identifier=i, size=300) for i in range(4)]
-    for result in boss.run(tasks):
+    boss = Boss()
+    tasks = [Task(identifier=i, size=300) for i in range(10)]
+    results = boss.run(tasks)
+    for result in results:
         print(f"Tâche {result.identifier} terminée en {result.time:.4f} s")
+    print(f"{len(results)} résultats vérifiés.")
