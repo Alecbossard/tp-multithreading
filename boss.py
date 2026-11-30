@@ -13,9 +13,7 @@ class Boss(QueueClient):
 
     def run(self, tasks):
         tasks = list(tasks)
-        processes = [
-            Process(target=self.minion.run) for _ in range(self.minion_count)
-        ]
+        processes = [Process(target=self.minion.run) for _ in range(self.minion_count)]
         for process in processes:
             process.start()
 
